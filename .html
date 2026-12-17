@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>The Murder Mystery Challenge</title>
+<meta name="claude:search" content="Two-player detective logic-puzzle game with 100 original murder mysteries, deduction grids, timers, a head-to-head scoreboard and an answer key. Similar in spirit to Murdle-style whodunit puzzles. Dark burgundy and gold noir look.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0e0b0c;--ch:#1c1819;--ch2:#272021;--bu:#6d1a2a;--go:#c9a24a;--cr:#f1e6cf;--mu:#a99d86;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#3a1420 0,var(--bg) 60%) fixed;color:var(--cr);font:16px/1.5 Georgia,serif;min-height:100vh}
+h1,h2,h3{font-family:"Courier New",monospace;letter-spacing:.04em;margin:.4em 0}
+nav{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;padding:10px;background:#000a;border-bottom:1px solid var(--go);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+nav a{color:var(--cr);text-decoration:none;padding:6px 10px;font:12px "Courier New",monospace;border:1px solid transparent;border-radius:3px}
+nav a.on,nav a:hover{border-color:var(--go);color:var(--go)}
+main{max-width:1000px;margin:0 auto;padding:18px;animation:in .35s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.hero{text-align:center;padding:40px 10px}.hero h1{font-size:clamp(28px,6vw,52px);color:var(--go);text-shadow:0 0 18px #6d1a2a}
+.hero p{font-style:italic;color:var(--mu);font-size:20px}.eye{font-size:64px}
+.btn{background:var(--bu);color:var(--cr);border:1px solid var(--go);padding:10px 20px;font:bold 14px "Courier New",monospace;letter-spacing:.08em;cursor:pointer;border-radius:3px;margin:4px;text-decoration:none;display:inline-block}
+.btn:hover{background:var(--go);color:#000}.btn.alt{background:transparent}
+.card{background:var(--ch);border:1px solid #4a3b3d;border-left:4px solid var(--go);border-radius:4px;padding:14px;margin:12px 0}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lv{background:var(--ch);border:1px solid #4a3b3d;border-top:3px solid var(--bu);padding:10px;color:var(--cr);text-decoration:none;font-size:13px;border-radius:4px;transition:.2s}
+.lv:hover{transform:translateY(-3px);border-top-color:var(--go)}.lv b{color:var(--go);font:bold 18px "Courier New"}
+.ok{color:#6fcf7f}.no{color:var(--mu)}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #4a3b3d;padding:6px 8px;text-align:center;font-size:14px}th{background:var(--ch2);color:var(--go);font-family:"Courier New"}
+.gw{overflow-x:auto;margin:8px 0}.gw table{width:auto;font-size:calc(14px*var(--z,1))}
+.gw th{font-size:calc(12px*var(--z,1))}.cell{min-width:calc(38px*var(--z,1));height:calc(34px*var(--z,1));background:var(--ch2);color:var(--cr);border:0;font-size:calc(18px*var(--z,1));cursor:pointer;width:100%}
+.cell.X{color:#e0566b}.cell.V{color:#6fcf7f}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.sus{background:var(--ch2);padding:10px;border-radius:4px;text-align:center;border:1px solid #4a3b3d}.sus .ic{font-size:30px}
+.ev{background:#efe3c8;color:#2a1d14;padding:8px 12px;margin:6px 0;border-radius:2px;font:14px "Courier New",monospace;box-shadow:2px 2px 0 #0008;position:relative;padding-left:34px}
+.ev:before{content:attr(data-n);position:absolute;left:8px;color:#6d1a2a;font-weight:bold}
+select,input{background:var(--ch2);color:var(--cr);border:1px solid var(--go);padding:8px;font:15px Georgia;border-radius:3px;margin:3px;max-width:100%}
+.timer{font:bold 30px "Courier New";color:var(--go)}.msg{padding:10px;border-radius:4px;margin:10px 0;font:bold 15px "Courier New"}
+.bad{background:#4d1018;border:1px solid #e0566b}.good{background:#143a1e;border:1px solid #6fcf7f}
+details{background:var(--ch);border:1px solid #4a3b3d;margin:6px 0;border-radius:4px}summary{padding:10px;cursor:pointer;color:var(--go);font-family:"Courier New"}
+details div{padding:0 14px 12px}.small{font-size:13px;color:var(--mu)}
+.scene{height:90px;border-radius:4px;background:linear-gradient(#1a1214,#0b0809);border:1px solid #4a3b3d;display:flex;align-items:center;justify-content:center;font-size:40px;letter-spacing:12px}
+</style></head><body>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- puzzle generation + solver verification ---------- */
+const FN=["Adelaide","Barnaby","Cordelia","Desmond","Eleanor","Fitzroy","Genevieve","Horatio","Imogen","Jasper","Lavinia","Montague","Ophelia","Percival","Rosalind","Sebastian"];
+const LN=["Ashworth","Blackwood","Crane","Delacroix","Everhart","Finch","Grimsby","Holloway","Ivory","Kingsley","Lockhart","Mortimer","Northcott","Pemberton","Quillfeather","Sterling"];
+const WP=["Candlestick","Poisoned Tea","Letter Opener","Fire Poker","Silk Scarf","Antique Dagger","Brass Trophy","Crossbow","Cyanide Vial","Heavy Globe","Revolver","Garden Shears","Marble Bust","Hemp Rope","Ice Pick","Cello Bow","Lead Pipe","Hatpin"];
+const RM=["Library","Conservatory","Wine Cellar","Observatory","Ballroom","Greenhouse","Study","Billiard Room","Clock Tower","Kitchen","Chapel","Armory","Attic","Boathouse","Music Room","Gallery","Smoking Room","Orangery"];
+const AD=["Silent","Crimson","Gilded","Midnight","Vanishing","Hollow","Velvet","Shattered","Forgotten","Whispering"],NO=["Ledger","Violin","Portrait","Locket","Garden","Telegram","Masquerade","Inheritance","Lantern","Cipher"];
+const DF=["Beginner Detective","Junior Detective","Detective","Advanced Detective","Expert Detective","Master Detective","Elite Detective","Criminal Investigation Specialist","Senior Investigator","Legendary Detective"];
+const VIC=["Lord Pemberley","Dame Whitlock","Sir Aldous Rook","Madame Verrault","Old Mr. Thistlewood","Lady Corvin"],EST=["Ravenscroft Manor","Hollowmere Hall","Blackthorn Abbey","Gallows Hill House","Marlowe Court"],TM=["midnight","the stroke of eleven","a quarter past two","dawn","the last toast"];
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gen(L){
+ const R=rng(L*7919+101),pick=(a,k)=>{const b=[...a],o=[];while(o.length<k)o.push(b.splice(R()*b.length|0,1)[0]);return o};
+ const n=L<=20?4:5,tier=Math.ceil(L/10),f=pick(FN,n),l=pick(LN,n);
+ const C=[f.map((x,i)=>x+" "+l[i]),pick(WP,n),pick(RM,n)],sol=[0,1,2].map(()=>R()*n|0);
+ const D=[x=>`${C[0][x]} is the killer`,x=>`the weapon was the ${C[1][x]}`,x=>`the murder took place in the ${C[2][x]}`];
+ const NOT=[x=>`${C[0][x]} has an ironclad alibi.`,x=>`Forensics ruled out the ${C[1][x]}.`,x=>`The ${C[2][x]} was spotless — no murder happened there.`];
+ const SET=["The killer is one of: ","The weapon was one of: ","The murder happened in one of: "];
+ const ri=()=>R()*n|0,T=[];for(let a=0;a<n;a++)for(let b=0;b<n;b++)for(let c=0;c<n;c++)T.push([a,b,c]);
+ const W=tier<=2?["not","not","not","set","set","nand"]:tier<=4?["set","nand","nand","nand","not","imp","imp"]:tier<=7?["nand","imp","imp","imp","set","xor"]:["nand","nand","imp","imp","imp","xor","xor","xor","set"];
+ function rc(){for(;;){const k=W[R()*W.length|0],c=R()*3|0;let cl;
+  if(k=="not"){const x=ri();cl={t:NOT[c](x),f:t=>t[c]!=x}}
+  else if(k=="set"){const sz=n==4?2:3,s=new Set([sol[c]]);while(s.size<sz)s.add(ri());const a=[...s].sort();cl={t:SET[c]+a.map(x=>C[c][x]).join(", ")+".",f:t=>s.has(t[c])}}
+  else{let a=c,b=(c+1+(R()*2|0))%3;const x=ri(),y=ri();
+   if(k=="nand")cl={t:`It cannot be that ${D[a](x)} and ${D[b](y)}.`,f:t=>!(t[a]==x&&t[b]==y)};
+   else if(k=="imp")cl={t:`If ${D[a](x)}, then ${D[b](y)}.`,f:t=>t[a]!=x||t[b]==y};
+   else cl={t:`Exactly one of these is true: (${D[a](x)}) or (${D[b](y)}).`,f:t=>(t[a]==x)!=(t[b]==y)}}
+  if(cl.f(sol))return cl}}
+ let cand=T,cl=[],g=0;const tg=tier<=2?0:tier<=4?.5:.75;
+ while(cand.length>1&&g++<500){let best=null,bd=1e9;
+  for(let k=0;k<16;k++){const c=rc(),m=cand.filter(c.f).length;if(m>=cand.length)continue;const d=tg?Math.abs(m-tg*cand.length):m;if(d<bd){bd=d;best=c}}
+  if(best){cl.push(best);cand=cand.filter(best.f)}}
+ const cnt=cs=>T.filter(t=>cs.every(c=>c.f(t))).length;
+ for(let i=cl.length-1;i>=0;i--){const r=cl.filter((_,j)=>j!=i);if(cnt(r)==1)cl=r}
+ const ex=[];let cur=T;cl.forEach((c,i)=>{cur=cur.filter(c.f);const u=j=>[...new Set(cur.map(t=>C[j][t[j]]))].join(", ");
+  ex.push(`<b>Clue ${i+1}:</b> ${esc(c.t)}<br><span class="small">Still possible → killer: ${esc(u(0))} | weapon: ${esc(u(1))} | room: ${esc(u(2))} (${cur.length} combos)</span>`)});
+ const u=pick(VIC,1)[0],e=pick(EST,1)[0],tm=pick(TM,1)[0];
+ return{L,title:`The ${AD[(L-1)%10]} ${NO[((L-1)/10)|0]}`,diff:DF[tier-1],n,C,sol,clues:cl.map(c=>c.t),ex,count:cnt(cl),
+  story:`A storm cut off ${e} when ${u} was found dead at ${tm}. Every door was locked from inside, and every guest had a motive. Exactly one of the ${n} suspects, one of the ${n} weapons and one of the ${n} rooms is the truth. The clues below are all true — combine them.`}}
+const P=[];for(let i=1;i<=100;i++)P.push(gen(i));
+const BAD=P.filter(p=>p.count!==1).length; // verified: every puzzle has exactly one consistent solution
+/* ---------- storage (db with localStorage fallback) ---------- */
+let S={players:[{id:"p1",name:""},{id:"p2",name:""}],runs:{}},DB=null,cur=localStorage.getItem("mm_cur"),Z=1,keyOpen=false,tick=null,note=null;
+const save=()=>{try{localStorage.setItem("mm1",JSON.stringify(S))}catch(e){}};
+try{const x=JSON.parse(localStorage.getItem("mm1"));if(x)S=x}catch(e){}
+const putRun=r=>{S.runs[r.id]=r;save();DB&&DB.doc("runs/"+r.id).set(r).catch(()=>{})};
+const putPl=p=>{save();DB&&DB.doc("players/"+p.id).set(p).catch(()=>{})};
+(async()=>{try{DB=await claude.use("db");if(!DB)return;
+ const [a,b]=await Promise.all([DB.collection("players").get(),DB.collection("runs").get()]);
+ a.docs.forEach(d=>{const p=S.players.find(x=>x.id==d.id),v=d.data();if(p&&v&&v.name)p.name=v.name});
+ b.docs.forEach(d=>{S.runs[d.id]=d.data()});
+ S.players.forEach(p=>p.name&&putPl(p));Object.values(S.runs).forEach(r=>DB.doc("runs/"+r.id).set(r).catch(()=>{}));save();render();
+ const upd=()=>{save();const a=document.activeElement;if(/^#case-/.test(location.hash)||(a&&a.tagName=="INPUT"))return;render()};
+ DB.collection("runs").onSnapshot(q=>{q.docs.forEach(d=>{S.runs[d.id]=d.data()});upd()});
+ DB.collection("players").onSnapshot(q=>{q.docs.forEach(d=>{const p=S.players.find(x=>x.id==d.id),v=d.data();if(p&&v&&v.name)p.name=v.name});upd()})}catch(e){DB=null}render()})();
+/* ---------- stats ---------- */
+const pl=id=>S.players.find(p=>p.id==id),nm=id=>pl(id).name||(id=="p1"?"Player A":"Player B");
+const fmt=ms=>{if(ms==null)return"—";const s=ms/1000;return`${Math.floor(s/60)}:${(s%60).toFixed(1).padStart(4,"0")}`};
+const runsOf=id=>Object.values(S.runs).filter(r=>r.pid==id).sort((a,b)=>a.start-b.start);
+const best=id=>{const b={};runsOf(id).forEach(r=>{if(r.end){const t=r.end-r.start;if(b[r.lvl]==null||t<b[r.lvl])b[r.lvl]=t}});return b};
+function h2h(l){const a=best("p1")[l],b=best("p2")[l];if(a==null&&b==null)return null;if(a==null||b==null)return"wait";return a==b?"tie":a<b?"p1":"p2"}
+function stats(id){const b=best(id),t=Object.values(b),rs=runsOf(id);let w=0;for(let l=1;l<=100;l++)if(h2h(l)==id)w++;
+ return{won:w,solved:t.length,avg:t.length?t.reduce((x,y)=>x+y,0)/t.length:null,fast:t.length?Math.min(...t):null,wrong:rs.reduce((x,r)=>x+(r.wrong||0),0)}}
+/* ---------- views ---------- */
+const NAV=[["home","HOME"],["play","PLAY"],["levels","LEVELS"],["scoreboard","SCOREBOARD"],["history","MY INVESTIGATIONS"],["key","ANSWER KEY"]];
+const ready=()=>S.players.every(p=>p.name);
+function home(){const sv=new Set([...Object.keys(best("p1")),...Object.keys(best("p2"))]).size;
+ return`<div class="hero"><div class="eye">🕵️</div><h1>THE MURDER MYSTERY CHALLENGE</h1><p>Two Detectives. 100 Cases. One Winner.</p>
+ <a class="btn" href="#play">START PLAYING</a><br><a class="btn alt" href="#key">ANSWER KEY</a></div>
+ <div class="card"><h3>PLAYER SCOREBOARD</h3>${scoreMini()}<p class="small">Cases solved so far: <b style="color:var(--go)">${sv} / 100</b></p></div>`}
+function scoreMini(){const a=stats("p1"),b=stats("p2");return`<table><tr><th></th><th>${esc(nm("p1"))}</th><th>${esc(nm("p2"))}</th></tr><tr><td>Head-to-head wins</td><td>${a.won}</td><td>${b.won}</td></tr><tr><td>Cases solved</td><td>${a.solved}</td><td>${b.solved}</td></tr></table>`}
+function play(){const ps=S.players;
+ let h=`<h2>PLAY</h2><div class="card"><h3>Detectives</h3><p class="small">Names are saved permanently. Records follow the player ID, so renaming never erases history.</p>
+ ${ps.map((p,i)=>`<div><label>Player ${"AB"[i]}: <input data-name="${p.id}" value="${esc(p.name)}" placeholder="${i?"Enter second player's name":"Enter first player's name"}" maxlength="24"></label></div>`).join("")}
+ <button class="btn" data-act="savenames">SAVE NAMES</button>${note?`<div class="msg good">${esc(note)}</div>`:""}</div>`;
+ if(ready()){h+=`<div class="card"><h3>Who is investigating?</h3>${ps.map(p=>`<button class="btn ${cur==p.id?"":"alt"}" data-act="sel" data-id="${p.id}">${esc(p.name)}${cur==p.id?" ✔":""}</button>`).join("")}
+ <p>${cur?`Playing as <b>${esc(nm(cur))}</b>.`:"Select your name to begin."}</p>
+ ${cur?`<a class="btn" href="#case-${nextLv()}">NEXT UNSOLVED CASE (#${nextLv()})</a>`:""}<a class="btn alt" href="#levels">CHOOSE A LEVEL</a></div>`}
+ return h}
+const nextLv=()=>{const b=best(cur);for(let l=1;l<=100;l++)if(b[l]==null)return l;return 1};
+function levels(){const b1=best("p1"),b2=best("p2");let h="<h2>CASE FILES</h2>";
+ for(let g=0;g<10;g++){h+=`<h3>${DF[g]} <span class="small">(Levels ${g*10+1}–${g*10+10})</span></h3><div class="row">`;
+  for(let l=g*10+1;l<=g*10+10;l++){const p=P[l-1],bt=[b1[l],b2[l]].filter(x=>x!=null);
+   h+=`<a class="lv" href="#case-${l}"><b>#${l}</b><br>${esc(p.title)}<br><span class="small">${p.diff}</span><br>
+   <span class="${b1[l]!=null?"ok":"no"}">${esc(nm("p1"))} ${b1[l]!=null?"✔":"✘"}</span><br><span class="${b2[l]!=null?"ok":"no"}">${esc(nm("p2"))} ${b2[l]!=null?"✔":"✘"}</span><br>Best: ${fmt(bt.length?Math.min(...bt):null)}</a>`}
+  h+="</div>"}return h}
+const activeRun=(id,l)=>runsOf(id).filter(r=>r.lvl==l&&!r.end).pop();
+const gk=l=>`mmg_${cur}_${l}`;
+const getG=(l,n)=>{try{const g=JSON.parse(localStorage.getItem(gk(l)));if(g)return g}catch(e){}return{sw:{},sr:{},wr:{}}};
+function grid(g,key,ra,ca,rl,cl){let h=`<div class="gw"><table><tr><th>${rl}↓ ${cl}→</th>${ca.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>`;
+ ra.forEach((r,i)=>{h+=`<tr><th style="text-align:left">${esc(r)}</th>${ca.map((_,j)=>{const v=g[key][i+"_"+j]||"";return`<td style="padding:0"><button class="cell ${v}" data-cell="${key}|${i}_${j}">${v=="X"?"✕":v=="V"?"✓":"·"}</button></td>`}).join("")}</tr>`});return h+"</table></div>"}
+function casePg(l){const p=P[l-1];if(!p)return"<p>No such case.</p>";if(!ready())return`<div class="card">Enter both detectives' names first.<br><a class="btn" href="#play">GO TO PLAY</a></div>`;
+ if(!cur)return`<div class="card"><h3>Case #${l}: ${esc(p.title)}</h3><p>Who is investigating?</p>${S.players.map(q=>`<button class="btn" data-act="sel" data-id="${q.id}" data-go="${l}">${esc(q.name)}</button>`).join("")}</div>`;
+ const run=activeRun(cur,l),done=runsOf(cur).filter(r=>r.lvl==l&&r.end).pop();
+ let h=`<a class="small" href="#levels">← all cases</a><h2>CASE #${l}: ${esc(p.title.toUpperCase())}</h2><p class="small">${p.diff} · Detective: ${esc(nm(cur))} <button class="btn alt" data-act="swap">switch</button></p><div class="scene">🏚️ 🔦 🩸</div><div class="card"><p>${esc(p.story)}</p></div>`;
+ if(!run){h+=`${done&&note&&note.l==l?note.html:""}<div class="card">${done?`<p>You solved this in <b>${fmt(done.end-done.start)}</b>. Your best: ${fmt(best(cur)[l])}.</p>`:"<p>Open the case file when you are ready. The timer starts the moment you click.</p>"}<button class="btn" data-act="start" data-l="${l}">${done?"PLAY AGAIN":"START CASE"}</button></div>`;return h}
+ const g=getG(l);
+ h+=`<div class="card"><div class="timer" id="tm">${fmt(Date.now()-run.start)}</div><span class="small">Wrong attempts this run: ${run.wrong||0} · timer survives refresh</span></div>
+ <h3>SUSPECTS</h3><div class="people">${p.C[0].map(x=>`<div class="sus"><div class="ic">🕴️</div>${esc(x)}</div>`).join("")}</div>
+ <h3>WEAPONS</h3><div class="people">${p.C[1].map(x=>`<div class="sus"><div class="ic">🗡️</div>${esc(x)}</div>`).join("")}</div>
+ <h3>LOCATIONS</h3><div class="people">${p.C[2].map(x=>`<div class="sus"><div class="ic">🚪</div>${esc(x)}</div>`).join("")}</div>
+ <h3>EVIDENCE</h3>${p.clues.map((c,i)=>`<div class="ev" data-n="${i+1}.">${esc(c)}</div>`).join("")}
+ <h3>DEDUCTION GRID</h3><p class="small">Tap a cell: ✕ = ruled out, ✓ = confirmed, tap again to clear.</p>
+ <button class="btn alt" data-act="zin">ZOOM +</button><button class="btn alt" data-act="zout">ZOOM −</button><button class="btn alt" data-act="clear" data-l="${l}">CLEAR GRID</button>
+ ${grid(g,"sw",p.C[0],p.C[1],"Suspect","Weapon")}${grid(g,"sr",p.C[0],p.C[2],"Suspect","Room")}${grid(g,"wr",p.C[1],p.C[2],"Weapon","Room")}
+ <div class="card"><h3>FINAL ANSWER</h3><div id="res"></div>
+ ${[["Select the murderer",0],["Select the murder weapon",1],["Select the murder location",2]].map(([t,c])=>`<select id="a${c}"><option value="">${t}</option>${p.C[c].map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join("")}</select>`).join("")}
+ <br><button class="btn" data-act="submit" data-l="${l}">SUBMIT ANSWER</button></div>`;return h}
+function scoreboard(){const a=stats("p1"),b=stats("p2");const row=(t,f)=>`<tr><td>${t}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+ const lead=a.won==b.won?"Tied":a.won>b.won?nm("p1"):nm("p2"),fa=a.fast,fb=b.fast,f=[fa,fb].filter(x=>x!=null);
+ const fastN=!f.length?"—":fa!=null&&(fb==null||fa<=fb)?nm("p1"):nm("p2");
+ let lv="";for(let l=1;l<=100;l++){const r=h2h(l);if(r)lv+=`<tr><td>#${l} ${esc(P[l-1].title)}</td><td>${fmt(best("p1")[l])}</td><td>${fmt(best("p2")[l])}</td><td>${r=="wait"?"Waiting for opponent":r=="tie"?"Tie":esc(nm(r))}</td></tr>`}
+ return`<h2>SCOREBOARD</h2><div class="card"><table><tr><th>Statistic</th><th>${esc(nm("p1"))}</th><th>${esc(nm("p2"))}</th></tr>
+ ${row("Total cases won",x=>x.won)}${row("Total cases solved",x=>x.solved)}${row("Average solving time",x=>fmt(x.avg))}${row("Fastest solving time",x=>fmt(x.fast))}${row("Total incorrect attempts",x=>x.wrong)}</table></div>
+ <div class="card">Total head-to-head wins: ${esc(nm("p1"))} ${a.won} – ${b.won} ${esc(nm("p2"))}<br>Current winning player: <b style="color:var(--go)">${esc(lead)}</b><br>Overall fastest detective: <b style="color:var(--go)">${esc(fastN)}</b> ${f.length?fmt(Math.min(...f)):""}</div>
+ <h3>LEVEL-BY-LEVEL WINNER</h3>${lv?`<table><tr><th>Case</th><th>${esc(nm("p1"))}</th><th>${esc(nm("p2"))}</th><th>Winner</th></tr>${lv}</table>`:"<p class='small'>No cases solved yet.</p>"}`}
+function history(){let h="<h2>MY INVESTIGATIONS</h2>";const ids=["p1","p2"];
+ h+=`<div class="card"><table><tr><th>Level</th><th>${esc(nm("p1"))} best</th><th>${esc(nm("p2"))} best</th><th>Difference</th></tr>${Array.from({length:100},(_,i)=>i+1).filter(l=>best("p1")[l]!=null||best("p2")[l]!=null).map(l=>{const a=best("p1")[l],b=best("p2")[l];return`<tr><td>#${l}</td><td>${fmt(a)}</td><td>${fmt(b)}</td><td>${a!=null&&b!=null?fmt(Math.abs(a-b))+" "+(a<b?"← "+esc(nm("p1")):a>b?"← "+esc(nm("p2")):"tie"):"—"}</td></tr>`}).join("")||"<tr><td colspan=4>Nothing yet</td></tr>"}</table></div>`;
+ ids.forEach(id=>{const rs=runsOf(id),st=stats(id),att=new Set(rs.map(r=>r.lvl)).size,ok=rs.reduce((x,r)=>x+(r.log||[]).filter(e=>e.ok).length,0);
+  h+=`<h3>${esc(nm(id))}</h3><div class="card small">Attempted: ${att} · Solved: ${st.solved} · Correct submissions: ${ok} · Incorrect: ${st.wrong}</div>
+  <table><tr><th>Level</th><th>Status</th><th>Time</th><th>Wrong</th><th>Personal best</th></tr>${rs.slice().reverse().map(r=>`<tr><td>#${r.lvl}</td><td>${r.end?"Solved":"In progress"}</td><td>${r.end?fmt(r.end-r.start):"—"}</td><td>${r.wrong||0}</td><td>${fmt(best(id)[r.lvl])}</td></tr>`).join("")||"<tr><td colspan=5>No attempts yet</td></tr>"}</table>`});return h}
+function keyPg(){if(!keyOpen)return`<h2>ANSWER KEY</h2><div class="card"><div class="msg bad">WARNING: SPOILERS! Opening this section may reveal the solutions to all mysteries.</div><button class="btn" data-act="openkey">I UNDERSTAND — OPEN</button></div>`;
+ return`<h2>ANSWER KEY</h2><p class="small">${BAD?BAD+" puzzles failed verification.":"All 100 puzzles were solver-checked: each has exactly one consistent solution."}</p>`+P.map(p=>`<details><summary>#${p.L} ${esc(p.title)} — ${esc(p.C[0][p.sol[0]])}</summary><div><p><b>Murderer:</b> ${esc(p.C[0][p.sol[0]])}<br><b>Weapon:</b> ${esc(p.C[1][p.sol[1]])}<br><b>Location:</b> ${esc(p.C[2][p.sol[2]])}</p>${p.ex.map(e=>`<p>${e}</p>`).join("")}<p>Only one combination survives every clue — that is the solution.</p></div></details>`).join("")}
+/* ---------- router ---------- */
+function render(){clearInterval(tick);const h=(location.hash||"#home").slice(1),m=/^case-(\d+)$/.exec(h),pg=m?"case":h;
+ $("#nav").innerHTML=NAV.map(([k,t])=>`<a href="#${k}" class="${k==pg||(pg=="case"&&k=="levels")?"on":""}">${t}</a>`).join("")+`<span class="small" style="align-self:center">${DB?"● synced":"○ this phone only"}</span>`;
+ const V={home,play,levels,scoreboard,history,key:keyPg};$("#app").innerHTML=m?casePg(+m[1]):(V[pg]||home)();
+ if(m){const r=cur&&activeRun(cur,+m[1]);if(r)tick=setInterval(()=>{const e=$("#tm");if(e)e.textContent=fmt(Date.now()-r.start)},100)}}
+addEventListener("hashchange",()=>{note=null;render();scrollTo(0,0)});
+$("#app").addEventListener("click",e=>{const c=e.target.closest("[data-cell],[data-act]");if(!c)return;const l=+(location.hash.slice(6)||0);
+ if(c.dataset.cell){const[k,x]=c.dataset.cell.split("|"),g=getG(l),v=g[k][x]||"";g[k][x]=v==""?"X":v=="X"?"V":"";localStorage.setItem(gk(l),JSON.stringify(g));c.className="cell "+g[k][x];c.textContent=g[k][x]=="X"?"✕":g[k][x]=="V"?"✓":"·";return}
+ const a=c.dataset.act;
+ if(a=="savenames"){document.querySelectorAll("[data-name]").forEach(i=>{const p=pl(i.dataset.name);p.name=i.value.trim();putPl(p)});note=ready()?"Names saved.":"Please enter both names.";render()}
+ else if(a=="sel"){cur=c.dataset.id;localStorage.setItem("mm_cur",cur);if(c.dataset.go)location.hash="#case-"+c.dataset.go;else render()}
+ else if(a=="swap"){cur=null;localStorage.removeItem("mm_cur");render()}
+ else if(a=="openkey"){keyOpen=true;render()}
+ else if(a=="zin"||a=="zout"){Z=Math.min(2.2,Math.max(.7,Z+(a=="zin"?.2:-.2)));document.documentElement.style.setProperty("--z",Z)}
+ else if(a=="clear"){localStorage.removeItem(gk(l));render()}
+ else if(a=="start"){note=null;putRun({id:`${cur}_${l}_${Date.now()}`,pid:cur,lvl:l,start:Date.now(),end:null,wrong:0,log:[]});render()}
+ else if(a=="submit"){const r=activeRun(cur,l);if(!r)return;const ans=[0,1,2].map(i=>$("#a"+i).value),res=$("#res");
+  if(ans.includes("")){res.innerHTML='<div class="msg bad">Choose a murderer, weapon and location.</div>';return}
+  const ok=ans.every((v,i)=>+v==P[l-1].sol[i]);r.log=(r.log||[]).concat({t:Date.now(),ok,a:ans.map(Number)});
+  if(!ok){r.wrong=(r.wrong||0)+1;putRun(r);res.innerHTML='<div class="msg bad">Incorrect deduction! Investigate again.</div>';const w=document.querySelector(".card .small");if(w)w.textContent=`Wrong attempts this run: ${r.wrong} · timer survives refresh`;return}
+  const prev=best(cur)[l];r.end=Date.now();putRun(r);const t=r.end-r.start;
+  note={l,html:`<div class="msg good">CASE SOLVED!<br>Detective: ${esc(nm(cur))} · Level ${l} · Time ${fmt(t)} · Incorrect attempts: ${r.wrong||0}<br>${prev==null?"First solve — new personal record!":t<prev?"New personal record! (previous "+fmt(prev)+")":"Previous record "+fmt(prev)+" stands."}</div>`};render()}});
+render();
+</script></body></html>
+```[cite: 1]
